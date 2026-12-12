@@ -248,13 +248,22 @@ export default async function GroceryPage({
         />
       </div>
 
-      {/* Add a one-off item */}
-      <Link
-        href={`/grocery/new?week=${slot}`}
-        className="mt-3 flex w-full items-center justify-center gap-2 rounded-2xl border border-violet-400/40 bg-violet-900/15 px-4 py-2.5 text-sm font-medium text-violet-200 transition hover:bg-violet-900/30"
-      >
-        + Add item to {slot === "next" ? "next" : "this"} week
-      </Link>
+      {totalCount > 0 ? (
+        <div className="v2-card mt-4 p-4">
+          <div className="flex justify-between text-sm font-semibold text-ink">
+            <span>
+              {checkedCount} of {totalCount} in the trolley
+            </span>
+            <span className="text-muted">{totalCount - checkedCount} to go</span>
+          </div>
+          <div className="mt-2.5 h-2.5 overflow-hidden rounded-full bg-surface-2">
+            <div
+              className="h-full rounded-full bg-saffron"
+              style={{ width: `${Math.round((checkedCount / totalCount) * 100)}%` }}
+            />
+          </div>
+        </div>
+      ) : null}
 
       {/* Shop Mode banner / starter */}
       <ShopModeBanner
@@ -264,6 +273,95 @@ export default async function GroceryPage({
         remainingCount={unticked.length}
       />
 
+      {items.length === 0 ? (
+        <p className="mt-10 text-center text-sm text-slate-500">
+          No items for this week yet. Tap{" "}
+          <span className="text-amber-300">Rebuild from meal plan</span> to fill
+          it in.
+        </p>
+      ) : null}
+
+      <section className="mt-6 space-y-7">
+        {orderedAisles.map((aisle) => (
+          <div key={aisle}>
+            <h2 className="flex items-center gap-2 text-sm font-display font-bold uppercase tracking-[0.16em] text-slate-300">
+              <span aria-hidden>{AISLE_EMOJI[aisle] ?? "🛒"}</span>
+              {aisle}
+            </h2>
+            <ul className="mt-2 space-y-1.5">
+              {byAisle.get(aisle)!.map((it) => (
+                <li key={it.id}>
+                  <ShopRow
+                    row={it}
+                    shopMode={shopMode}
+                    ownShopUrl={ownShopUrlByRowId.get(it.id) ?? null}
+                    slot={slot}
+                  />
+                </li>
+              ))}
+            </ul>
+          </div>
+        ))}
+      </section>
+
+      {/* Add a one-off item */}
+      <Link
+        href={`/grocery/new?week=${slot}`}
+        className="mt-6 flex min-h-12 w-full items-center justify-center gap-2 rounded-xl border border-saffron/50 px-4 text-sm font-semibold text-saffron transition hover:bg-saffron/10"
+      >
+        + Add item to {slot === "next" ? "next" : "this"} week
+      </Link>
+
+      {anyPriced ? (
+        <section
+          className="mt-6 overflow-hidden rounded-3xl border border-white/10 p-4"
+          style={{
+            background:
+              "linear-gradient(135deg, rgba(251,191,36,0.18), rgba(251,113,133,0.10))",
+          }}
+        >
+          <p className="text-[10px] uppercase tracking-[0.18em] text-amber-200/80">
+            This week&apos;s basket
+          </p>
+          {comparableCount > 0 ? (
+            <>
+              <div className="mt-3 grid grid-cols-2 gap-2 text-center">
+                <Total
+                  label="Coles"
+                  amount={colesTotal}
+                  winner={basketWinner === "coles"}
+                />
+                <Total
+                  label="Woolworths"
+                  amount={wooliesTotal}
+                  winner={basketWinner === "woolies"}
+                />
+              </div>
+              <p className="mt-3 text-center text-sm font-medium text-emerald-200">
+                {basketWinner === "tie"
+                  ? "Line ball — same price at both."
+                  : `${basketWinner === "coles" ? "Coles" : "Woolworths"} is $${basketDiff.toFixed(2)} cheaper this week.`}
+              </p>
+              <p className="mt-1 text-center text-[11px] text-slate-400">
+                Based on {comparableCount} of {totalCount} item
+                {totalCount === 1 ? "" : "s"} priced at both stores.
+              </p>
+            </>
+          ) : (
+            <p className="mt-2 text-sm text-slate-300">
+              Add both a Coles and a Woolies price to the same items to see which
+              shop wins.
+            </p>
+          )}
+        </section>
+      ) : null}
+
+      {/* Less-used list tools, tucked away so the list leads. */}
+      <details className="v2-card mt-6 px-4 py-3">
+        <summary className="cursor-pointer list-none text-[15px] font-semibold text-ink [&::-webkit-details-marker]:hidden">
+          List tools <span className="text-sm font-normal text-muted">· standing items, rebuild, prices</span>
+        </summary>
+        <div className="pb-2">
       {/* Standing items management */}
       <StandingItemsPanel />
 
@@ -325,80 +423,8 @@ export default async function GroceryPage({
         </div>
       ) : null}
 
-      {anyPriced ? (
-        <section
-          className="mt-6 overflow-hidden rounded-3xl border border-white/10 p-4"
-          style={{
-            background:
-              "linear-gradient(135deg, rgba(251,191,36,0.18), rgba(251,113,133,0.10))",
-          }}
-        >
-          <p className="text-[10px] uppercase tracking-[0.18em] text-amber-200/80">
-            This week&apos;s basket
-          </p>
-          {comparableCount > 0 ? (
-            <>
-              <div className="mt-3 grid grid-cols-2 gap-2 text-center">
-                <Total
-                  label="Coles"
-                  amount={colesTotal}
-                  winner={basketWinner === "coles"}
-                />
-                <Total
-                  label="Woolworths"
-                  amount={wooliesTotal}
-                  winner={basketWinner === "woolies"}
-                />
-              </div>
-              <p className="mt-3 text-center text-sm font-medium text-emerald-200">
-                {basketWinner === "tie"
-                  ? "Line ball — same price at both."
-                  : `${basketWinner === "coles" ? "Coles" : "Woolworths"} is $${basketDiff.toFixed(2)} cheaper this week.`}
-              </p>
-              <p className="mt-1 text-center text-[11px] text-slate-400">
-                Based on {comparableCount} of {totalCount} item
-                {totalCount === 1 ? "" : "s"} priced at both stores.
-              </p>
-            </>
-          ) : (
-            <p className="mt-2 text-sm text-slate-300">
-              Add both a Coles and a Woolies price to the same items to see which
-              shop wins.
-            </p>
-          )}
-        </section>
-      ) : null}
-
-      {items.length === 0 ? (
-        <p className="mt-10 text-center text-sm text-slate-500">
-          No items for this week yet. Tap{" "}
-          <span className="text-amber-300">Rebuild from meal plan</span> to fill
-          it in.
-        </p>
-      ) : null}
-
-      <section className="mt-6 space-y-7">
-        {orderedAisles.map((aisle) => (
-          <div key={aisle}>
-            <h2 className="flex items-center gap-2 text-sm font-display font-bold uppercase tracking-[0.16em] text-slate-300">
-              <span aria-hidden>{AISLE_EMOJI[aisle] ?? "🛒"}</span>
-              {aisle}
-            </h2>
-            <ul className="mt-2 space-y-1.5">
-              {byAisle.get(aisle)!.map((it) => (
-                <li key={it.id}>
-                  <ShopRow
-                    row={it}
-                    shopMode={shopMode}
-                    ownShopUrl={ownShopUrlByRowId.get(it.id) ?? null}
-                    slot={slot}
-                  />
-                </li>
-              ))}
-            </ul>
-          </div>
-        ))}
-      </section>
+        </div>
+      </details>
     </main>
   );
 }

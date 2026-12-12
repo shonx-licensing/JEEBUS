@@ -81,7 +81,7 @@ export default async function RootLayout({
         ) : null}
         {memberId && memberName ? <InstallPrompt /> : null}
         <div className="pb-24">{children}</div>
-        <BottomNav features={features} />
+        {memberId ? <BottomNav features={features} /> : null}
       </body>
     </html>
   );

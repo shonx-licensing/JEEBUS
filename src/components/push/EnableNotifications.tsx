@@ -175,7 +175,7 @@ export function EnableNotifications({ memberId, memberName }: Props) {
           error || "Couldn't enable notifications."
         ) : (
           <>
-            Get a buzz when chores are due, {memberName}. One tap per device.
+            Get a buzz for the dinner call, {memberName}. One tap per device.
           </>
         )}
       </span>

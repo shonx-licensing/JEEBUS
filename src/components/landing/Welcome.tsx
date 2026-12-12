@@ -2,64 +2,58 @@
 // that isn't linked to any household yet. No family data, no member names.
 
 import Link from "next/link";
-import { Mascot } from "@/components/brand/Mascot";
 import { Wordmark } from "@/components/brand/Wordmark";
 
 const FEATURES = [
   {
-    emoji: "🧹",
-    title: "The app does the asking",
+    emoji: "🗓️",
+    title: "The week, planned in a minute",
     blurb:
-      "Tonight's chores land on each person's screen — nobody has to nag, nobody gets the sigh.",
+      "Tell Matilda who's home and what you're after. She builds the week's dinners around your family's favourites and your budget.",
   },
   {
-    emoji: "🍝",
-    title: "Meals plan themselves",
+    emoji: "📖",
+    title: "A recipe book everyone adds to",
     blurb:
-      "Breakfast, lunch and dinner suggestions from your family's actual favourites, one tap to shuffle.",
+      "Your own dishes plus the best from other families. Make any of them your way, rate them, keep the keepers.",
   },
   {
     emoji: "🛒",
-    title: "Grocery list, consolidated",
+    title: "The list writes itself",
     blurb:
-      "The week's meals turn into one tidy shopping list, sorted by aisle.",
+      "Plan the week and the shopping list follows, sorted by aisle, with Coles and Woolies prices side by side.",
   },
   {
-    emoji: "💰",
-    title: "Kid money that's fair",
+    emoji: "🌙",
+    title: "Nobody asks what's for dinner",
     blurb:
-      "Chores can pay. Earnings, savings goals, streaks and badges — all tracked, no arguments.",
+      "Tonight's dinner is on every phone, with a dinner call at the time you choose, and an early one before a night shift.",
   },
 ];
 
 export function Welcome() {
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-12 pb-12">
-      <div className="flex flex-col items-center text-center">
-        <Mascot size={130} />
-        <Wordmark size="xl" className="mt-3" />
-        <p className="mt-2 text-base text-slate-300">
-          Have you ever seen a man throw a shoe.
-        </p>
-        <p className="mt-6 max-w-xs text-sm text-slate-400">
-          A calm, slightly silly app that runs the household asking — chores,
-          meals, groceries and kid money — so one person doesn&apos;t have to
-          carry it all in their head.
+    <main className="mx-auto flex min-h-dvh max-w-md flex-col px-6 pt-14 pb-12">
+      <div>
+        <Wordmark size="lg" />
+        <h1 className="mt-6 font-display text-[44px] font-semibold leading-[1.02] text-ink">
+          What&apos;s for dinner, sorted.
+        </h1>
+        <p className="mt-4 text-[17px] leading-relaxed text-muted">
+          Meal plans, a family recipe book and the shopping list, all in one
+          calm place, so one person doesn&apos;t have to carry it in their head.
         </p>
       </div>
 
       <section className="mt-8 space-y-3">
         {FEATURES.map((f) => (
-          <div
-            key={f.title}
-            className="flex items-start gap-3 rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3"
-          >
-            <p className="text-2xl">{f.emoji}</p>
+          <div key={f.title} className="v2-card flex items-start gap-3.5 px-4 py-4">
+            <span aria-hidden className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-surface-2 text-xl">
+              {f.emoji}
+            </span>
             <div>
-              <p className="text-sm font-semibold text-slate-100">{f.title}</p>
-              <p className="mt-0.5 text-xs leading-relaxed text-slate-400">
-                {f.blurb}
-              </p>
+              <p className="text-[15px] font-semibold text-ink">{f.title}</p>
+              <p className="mt-1 text-sm leading-relaxed text-muted">{f.blurb}</p>
             </div>
           </div>
         ))}
@@ -68,57 +62,30 @@ export function Welcome() {
       <section className="mt-8 space-y-3">
         <Link
           href="/onboarding/start"
-          className="block rounded-3xl border border-amber-300/40 bg-gradient-to-br from-amber-300/15 via-amber-300/5 to-transparent p-5 text-center transition hover:border-amber-300/70"
+          className="flex min-h-14 flex-col items-center justify-center rounded-2xl bg-saffron px-5 py-3 text-center text-on-saffron transition hover:brightness-105"
         >
-          <p className="font-display text-xl font-bold text-slate-50">
-            🏡✨ Start your family
-          </p>
-          <p className="mt-1 text-xs text-slate-300">
-            Two minutes of setup, then invite the others.
-          </p>
+          <span className="text-[17px] font-bold">Start your household</span>
+          <span className="text-[13px] opacity-80">Two minutes of setup, then invite the others.</span>
         </Link>
-
         <Link
           href="/onboarding/join"
-          className="block rounded-3xl border border-emerald-400/30 bg-gradient-to-br from-emerald-400/10 via-emerald-400/5 to-transparent p-5 text-center transition hover:border-emerald-400/60"
+          className="flex min-h-14 flex-col items-center justify-center rounded-2xl border border-line bg-surface px-5 py-3 text-center transition hover:border-saffron/50"
         >
-          <p className="font-display text-xl font-bold text-slate-50">
-            🔑🎒 Join with an invite
-          </p>
-          <p className="mt-1 text-xs text-slate-300">
-            Got a link or a 6-letter code from your family? In you come.
-          </p>
+          <span className="text-[15px] font-semibold text-ink">Join with an invite</span>
+          <span className="text-[13px] text-muted">Got a link or a 6-letter code? In you come.</span>
         </Link>
-
-        <Link
-          href="/signin"
-          className="block rounded-3xl border border-white/10 bg-white/[0.03] p-4 text-center transition hover:border-white/25"
-        >
-          <p className="text-sm font-semibold text-slate-200">
-            ↩️ Been here before? Sign back in
-          </p>
-          <p className="mt-1 text-xs text-slate-500">
-            New phone or cleared browser — we&apos;ll email you a magic link.
-          </p>
+        <Link href="/signin" className="block py-2 text-center text-sm font-semibold text-saffron">
+          Been here before? Sign back in
         </Link>
       </section>
 
-      <p className="mt-8 text-center text-xs text-slate-500">
-        It&apos;s your family&apos;s data — names, chores, pocket money.{" "}
-        <Link
-          href="/privacy"
-          className="text-slate-400 underline decoration-slate-600 underline-offset-2 hover:text-slate-200"
-        >
+      <p className="mt-6 text-center text-xs text-muted">
+        It&apos;s your family&apos;s data.{" "}
+        <Link href="/privacy" className="underline underline-offset-2 hover:text-ink">
           Here&apos;s exactly how we look after it
         </Link>
         .
       </p>
-
-      <p className="mt-auto pt-10 text-center text-[10px] uppercase tracking-wider text-slate-600">
-        the system asks. you don&apos;t have to.
-      </p>
     </main>
   );
 }
-
-// (touched to sync the build sandbox — harmless, delete any time)

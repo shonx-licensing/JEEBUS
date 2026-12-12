@@ -84,6 +84,34 @@ const RECIPE_OVERRIDES: Record<string, Style> = {
 };
 
 
+/** Best-guess dish emoji from words in its name, for dishes without an override. */
+const NAME_EMOJI: [RegExp, string][] = [
+  [/pizza/i, "🍕"],
+  [/lasagn|spag|pasta|carbonara|bolognese|penne|fettuc|gnocchi|mac/i, "🍝"],
+  [/soup|broth|chowder/i, "🍲"],
+  [/curry|korma|masala|butter chicken|dal/i, "🍛"],
+  [/taco|fajita|quesadilla|burrito|nacho|enchilada/i, "🌮"],
+  [/wrap/i, "🌯"],
+  [/burger/i, "🍔"],
+  [/salad/i, "🥗"],
+  [/stir.?fry|noodle|ramen|pad thai|teriyaki/i, "🥢"],
+  [/sushi/i, "🍣"],
+  [/fish|salmon|prawn|tuna|barra/i, "🐟"],
+  [/steak|beef|lamb|roast/i, "🥩"],
+  [/chicken|schnitzel|drumstick/i, "🍗"],
+  [/rice|risotto|paella|fried rice/i, "🍚"],
+  [/pancake|crepe|waffle/i, "🥞"],
+  [/egg|omelette|frittata/i, "🍳"],
+  [/sandwich|toastie|grilled cheese/i, "🥪"],
+  [/pie|slice|quiche/i, "🥧"],
+  [/sausage|snag|hot dog/i, "🌭"],
+];
+
+function emojiFromName(name: string): string {
+  for (const [re, e] of NAME_EMOJI) if (re.test(name)) return e;
+  return "🍽";
+}
+
 /** v2 "Late Supper" dish tiles: flat, warm, low-saturation blocks. */
 export const DISH_TILES = [
   "#7a3b2e", // paprika
@@ -116,6 +144,6 @@ export function recipeStyle(
 ): Style {
   const direct = RECIPE_OVERRIDES[name];
   // v2: keep each dish's emoji, but swap the v1 rainbow gradient for a flat tile.
-  const emoji = direct?.emoji ?? "🍽";
+  const emoji = direct?.emoji ?? emojiFromName(name);
   return { gradient: tileFor(name, cuisine), emoji };
 }
