@@ -103,6 +103,10 @@ export function recipeAllowed(r: EngineRecipe, prefs: PlanPrefs): boolean {
     if (a === "Nuts" && contains.includes("peanut")) return false;
     if (a === "Chilli" && tags.includes("Spicy food")) return false;
   }
+  if (prefs.avoid_words.length) {
+    const name = (r.name ?? "").toLowerCase();
+    if (prefs.avoid_words.some((w) => name.includes(w)) || hasAny(ings, prefs.avoid_words)) return false;
+  }
   return true;
 }
 

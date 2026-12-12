@@ -498,6 +498,13 @@ async function SetupScreen({
               ))}
             </div>
             <input
+              name="avoid_words"
+              defaultValue={prefs.avoid_words.join(", ")}
+              placeholder="Never include, e.g. tuna, olives (comma separated)"
+              className={INPUT}
+              maxLength={400}
+            />
+            <input
               name="avoid_note"
               defaultValue={prefs.avoid_note ?? ""}
               placeholder="Anything else, e.g. Alex won't touch mushrooms"

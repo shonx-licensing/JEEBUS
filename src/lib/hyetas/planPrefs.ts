@@ -126,6 +126,9 @@ export type PlanPrefs = {
   avoid: AvoidKey[];
   /** Free text ("Alex won't touch mushrooms"). Shown, not parsed. */
   avoid_note: string | null;
+  /** Extra ingredients to keep out, typed by the household ("tuna", "olives").
+   *  Lower-case words; a recipe whose name or any ingredient contains one never shows up. */
+  avoid_words: string[];
   budget_aud: number;
   budget_mode: BudgetMode;
   shop_style: ShopStyle;
@@ -148,6 +151,7 @@ export const DEFAULT_PLAN_PREFS: PlanPrefs = {
   diet: null,
   avoid: [],
   avoid_note: null,
+  avoid_words: [],
   budget_aud: 220,
   budget_mode: "meals",
   shop_style: "instore",
@@ -169,6 +173,17 @@ function pickFrom<T extends string>(
   return raw.filter((x): x is T => list.includes(x as T));
 }
 
+/** Clean a list (or comma-separated string) of extra avoid words: lower-case, trimmed, deduped, max 20. */
+export function parseAvoidWords(raw: unknown): string[] {
+  const items = Array.isArray(raw) ? raw.map(String) : typeof raw === "string" ? raw.split(",") : [];
+  const out: string[] = [];
+  for (const it of items) {
+    const w = it.trim().toLowerCase().slice(0, 40);
+    if (w.length >= 2 && !out.includes(w)) out.push(w);
+  }
+  return out.slice(0, 20);
+}
+
 /** Turn whatever is in the jsonb column into a complete PlanPrefs. */
 export function resolvePlanPrefs(raw: unknown): PlanPrefs {
   const d = DEFAULT_PLAN_PREFS;
@@ -184,6 +199,7 @@ export function resolvePlanPrefs(raw: unknown): PlanPrefs {
     diet: DIET_RULES.includes(o.diet as DietRule) ? (o.diet as DietRule) : null,
     avoid: pickFrom(AVOID_OPTIONS, o.avoid),
     avoid_note: typeof o.avoid_note === "string" && o.avoid_note ? o.avoid_note : null,
+    avoid_words: parseAvoidWords(o.avoid_words),
     budget_aud:
       typeof o.budget_aud === "number" && o.budget_aud > 0 ? o.budget_aud : d.budget_aud,
     budget_mode: BUDGET_MODES.includes(o.budget_mode as BudgetMode)
@@ -239,5 +255,6 @@ export function describeRules(prefs: PlanPrefs): string {
   if (prefs.diet) parts.push(prefs.diet);
   if (prefs.avoid.length)
     parts.push(prefs.avoid.map((a) => `no ${a.toLowerCase()}`).join(", "));
+  if (prefs.avoid_words.length) parts.push(prefs.avoid_words.map((w) => `no ${w}`).join(", "));
   return parts.join(" · ") || "no food rules";
 }
