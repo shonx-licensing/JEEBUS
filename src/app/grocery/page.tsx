@@ -187,7 +187,7 @@ export default async function GroceryPage({
     <main className="mx-auto max-w-md px-5 pt-8 pb-8">
       <Header
         title="Shopping list"
-        subtitle={`Week of ${fmt(monday)} · ${checkedCount} of ${totalCount} in the trolley`}
+        subtitle={`Week of ${fmt(monday)}`}
       />
 
       {justRebuilt ? (
