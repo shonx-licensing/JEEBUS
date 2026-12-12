@@ -102,7 +102,9 @@ export function ShopRow({ row, shopMode, ownShopUrl, slot }: Props) {
           title="Edit"
           className="flex shrink-0 items-center justify-center rounded-2xl border border-white/10 bg-white/[0.04] px-3 text-base text-slate-400 transition hover:border-amber-500/50 hover:text-amber-300"
         >
-          ✏
+          <svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" strokeWidth={2} aria-hidden>
+            <path d="M4 20h4L19 9l-4-4L4 16v4Z" strokeLinejoin="round" />
+          </svg>
         </Link>
       ) : null}
       {showSkip ? (

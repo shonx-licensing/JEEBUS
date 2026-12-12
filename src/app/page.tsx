@@ -1,23 +1,16 @@
-// HYETAS Tonight page — auto-generates today's chores + shows shift banner.
+// HYETAS v2 Tonight — tonight's dinner, who's on shift, what's still to buy.
 // Multi-family safe: derives household from the cookie member, falls back
 // to onboarding when no households exist yet.
 
 import Link from "next/link";
 import { cookies } from "next/headers";
 import { createClient } from "@/lib/supabase/server";
-import { markDone } from "@/app/actions/done";
 import { enterAs } from "@/app/actions/whoami";
-import {
-  requestChoreClaim,
-  approveChoreClaim,
-  declineChoreClaim,
-} from "@/app/actions/claims";
-import { formatLocalTime } from "@/lib/utils/time";
+import { planningWeekMonday } from "@/lib/utils/rules";
 import { Mascot } from "@/components/brand/Mascot";
 import { Wordmark } from "@/components/brand/Wordmark";
 import { Avatar } from "@/components/brand/Avatar";
 import { Header } from "@/components/brand/Header";
-import { memberStyle } from "@/lib/brand/memberStyle";
 import { Welcome } from "@/components/landing/Welcome";
 import { resolveFeatures } from "@/lib/hyetas/features";
 import { recipeStyle } from "@/lib/brand/recipeStyle";
@@ -265,17 +258,56 @@ export default async function Home({
     dinnerRow = (dr as unknown as DinnerRow | null) ?? null;
   }
 
-  // Make sure today's chores have been generated from the rotation. Idempotent.
-  let today: TodayRow[] = [];
+  // The next few nights, for the "rest of the week" strip.
+  type WeekRow = {
+    day_date: string;
+    eating_at_home: boolean;
+    dinner: { name: string; cuisine: string | null } | null;
+  };
+  let restOfWeek: WeekRow[] = [];
+  let stillToBuy: string[] = [];
+  if (features.meals && features.plan) {
+    const tomorrow = new Date(Date.now() + 24 * 3600 * 1000).toLocaleDateString("en-CA", {
+      timeZone: "Australia/Melbourne",
+    });
+    const fourOut = new Date(Date.now() + 4 * 24 * 3600 * 1000).toLocaleDateString("en-CA", {
+      timeZone: "Australia/Melbourne",
+    });
+    const { data: wk } = await supabase
+      .from("meal_plan_days")
+      .select("day_date, eating_at_home, dinner:recipes!dinner_recipe_id(name, cuisine)")
+      .eq("household_id", me.household_id)
+      .gte("day_date", tomorrow)
+      .lte("day_date", fourOut)
+      .order("day_date");
+    restOfWeek = (wk as unknown as WeekRow[] | null) ?? [];
+  }
+  if (features.grocery && dinnerRow?.dinner) {
+    const { data: g } = await supabase
+      .from("grocery_items")
+      .select("item")
+      .eq("household_id", me.household_id)
+      .eq("week_of", planningWeekMonday())
+      .eq("got_it", false)
+      .ilike("for_recipes", `%${dinnerRow.dinner.name.replace(/[%_]/g, "")}%`)
+      .limit(6);
+    stillToBuy = ((g as { item: string }[] | null) ?? []).map((r) => r.item);
+  }
+
+  // Chores live under Account in v2; Tonight just shows a quiet count.
+  let myJobsTonight = 0;
   if (features.chores) {
     await supabase.rpc("generate_assignments_for_today");
     const { data: rows } = await supabase.rpc("todays_assignments", {
       p_member_id: me.id,
     });
-    today = (rows as TodayRow[] | null) ?? [];
+    myJobsTonight = ((rows as { is_for_me: boolean; status: string }[] | null) ?? []).filter(
+      (r) => r.is_for_me && r.status === "pending",
+    ).length;
   }
 
-  // Anyone on a shift starting today (Melbourne)?
+  // Anyone on a shift starting today? This is how the house knows someone is
+  // working tonight and dinner needs to be early.
   type ShiftToday = {
     shift_id: string;
     member_id: string;
@@ -287,7 +319,6 @@ export default async function Home({
   };
   let todaysShifts: ShiftToday[] = [];
   let nextShift: { starts_at: string } | null = null;
-  let hasAnyShifts = false;
   if (features.shifts) {
     const { data: shiftRows } = await supabase
       .from("v_todays_shifts")
@@ -298,7 +329,6 @@ export default async function Home({
       .order("starts_at");
     todaysShifts = (shiftRows as ShiftToday[] | null) ?? [];
 
-    // Next shift for the picked member (within the upcoming 14 days)
     const inFourteenDays = new Date();
     inFourteenDays.setDate(inFourteenDays.getDate() + 14);
     const { data: upcomingShifts } = await supabase
@@ -310,373 +340,159 @@ export default async function Home({
       .order("starts_at")
       .limit(1);
     nextShift = upcomingShifts?.[0] ?? null;
-
-    // Does this member have any shifts at all? Controls whether we show a
-    // small "My roster" entry-point link on Tonight.
-    const { count: shiftCount } = await supabase
-      .from("shifts")
-      .select("id", { count: "exact", head: true })
-      .eq("member_id", me.id);
-    hasAnyShifts = (shiftCount ?? 0) > 0;
   }
+  const someoneOnShift = todaysShifts.length > 0;
 
-  // Unseen new badges for celebration toast (badges live under kid money)
-  let newBadges: {
-    badge_code: string;
-    badge: { name: string; emoji: string } | null;
-  }[] = [];
-  if (features.money) {
-    const { data: unseenBadges } = await supabase
-      .from("member_badges")
-      .select(
-        `badge_code, badge:badge_catalog!badge_code(name, emoji)`,
-      )
-      .eq("member_id", me.id)
-      .eq("seen_by_member", false)
-      .order("earned_at", { ascending: false })
-      .limit(3);
-    newBadges =
-      (unseenBadges as unknown as {
-        badge_code: string;
-        badge: { name: string; emoji: string } | null;
-      }[] | null) ?? [];
-    if (newBadges.length > 0) {
-      // Mark seen so they don't pop again on refresh
-      await supabase
-        .from("member_badges")
-        .update({ seen_by_member: true })
-        .eq("member_id", me.id)
-        .eq("seen_by_member", false);
-    }
-  }
+  const todayLabel = new Date().toLocaleDateString("en-AU", {
+    weekday: "long",
+    day: "numeric",
+    month: "long",
+    timeZone: "Australia/Melbourne",
+  });
 
-  const myPending = today.filter((r) => r.is_for_me && r.status === "pending");
-  const myDone = today.filter((r) => r.is_for_me && r.status === "done");
-  // Hide "skipped" rows from other people's list — those are cancelled chores
-  // (e.g. someone else already did it, or we flipped to OnDemand). Leaving them
-  // visible makes it look like the chore is still hanging over that person.
-  const otherToday = today.filter(
-    (r) => !r.is_for_me && r.status !== "skipped",
-  );
-
-  /* -------------- Claims (kid asks to take a chore for $X) -------------- */
-  type ClaimRow = {
-    id: string;
-    assignment_id: string;
-    requested_amount: number;
-    notes: string | null;
-    created_at: string;
-    requester: { id: string; name: string } | null;
-  };
-
-  const todayAssignmentIds = today.map((r) => r.assignment_id);
-  let pendingClaimsForApproval: ClaimRow[] = [];
-  let myOwnPendingClaims: ClaimRow[] = [];
-
-  if (todayAssignmentIds.length > 0) {
-    if (me.role === "parent") {
-      const { data: claimRows } = await supabase
-        .from("chore_claims")
-        .select(
-          `id, assignment_id, requested_amount, notes, created_at,
-           requester:members!requested_by_member_id(id, name)`,
-        )
-        .in("assignment_id", todayAssignmentIds)
-        .eq("status", "pending")
-        .order("created_at");
-      pendingClaimsForApproval =
-        (claimRows as unknown as ClaimRow[] | null) ?? [];
-    } else {
-      const { data: claimRows } = await supabase
-        .from("chore_claims")
-        .select(
-          `id, assignment_id, requested_amount, notes, created_at,
-           requester:members!requested_by_member_id(id, name)`,
-        )
-        .in("assignment_id", todayAssignmentIds)
-        .eq("status", "pending")
-        .eq("requested_by_member_id", me.id);
-      myOwnPendingClaims = (claimRows as unknown as ClaimRow[] | null) ?? [];
-    }
-  }
-  const myPendingClaimAssignmentIds = new Set(
-    myOwnPendingClaims.map((c) => c.assignment_id),
-  );
-  const choreNameByAssignmentId = new Map<string, string>();
-  for (const r of today) choreNameByAssignmentId.set(r.assignment_id, r.chore_name);
-  const memberNameByAssignmentId = new Map<string, string>();
-  for (const r of today) memberNameByAssignmentId.set(r.assignment_id, r.member_name);
+  const out = dinnerRow ? !dinnerRow.eating_at_home : false;
+  const dinner = dinnerRow?.dinner ?? null;
+  const st = dinner ? recipeStyle(dinner.name, dinner.cuisine) : null;
+  const dinnerCall = someoneOnShift ? "6:00 pm" : fmtClock(planPrefs.push_time);
 
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-8">
-      <Header
-        subtitle={`Hi, ${me.name}. The system is asking — not you.`}
-        rightSlot={
-          <div className="flex items-center gap-3">
-            <Link
-              href="/account"
-              className="text-[10px] uppercase tracking-wider text-slate-500 hover:text-slate-300"
-            >
-              You &amp; family
-            </Link>
-            <form action="/auth/signout" method="post">
-              <button
-                type="submit"
-                className="text-[10px] uppercase tracking-wider text-slate-500 hover:text-slate-300"
-              >
-                Switch user
-              </button>
-            </form>
-          </div>
-        }
-      />
+    <main className="mx-auto max-w-md px-5 pt-8 pb-8">
+      <Header title="Tonight" subtitle={todayLabel} />
 
       {welcome ? (
-        <p className="mt-6 rounded-xl border border-emerald-700/40 bg-emerald-900/30 px-4 py-3 text-sm text-emerald-200">
-          You&apos;re in. Welcome {me.name} 👋
+        <p className="mt-5 rounded-2xl border border-emerald-700/40 bg-emerald-900/40 px-4 py-3 text-sm text-emerald-200">
+          You&apos;re in. Welcome, {me.name}.
+        </p>
+      ) : null}
+      {error ? (
+        <p role="alert" className="mt-5 rounded-2xl border border-rose-700/40 bg-rose-900/40 px-4 py-3 text-sm text-rose-200">
+          {error}
         </p>
       ) : null}
 
-      {newBadges.length > 0 ? (
-        <section className="mt-6 rounded-3xl border border-amber-300/40 bg-gradient-to-br from-amber-300/15 via-amber-300/5 to-transparent p-4">
-          <p className="text-[11px] uppercase tracking-[0.18em] text-amber-200/80">
-            🎉 New badge{newBadges.length === 1 ? "" : "s"} unlocked
-          </p>
-          <ul className="mt-3 flex gap-3 overflow-x-auto pb-1">
-            {newBadges.map((b) => (
-              <li
-                key={b.badge_code}
-                className="shrink-0 rounded-2xl border border-amber-200/20 bg-amber-300/[0.08] px-3 py-2 text-center"
-                style={{ minWidth: 110 }}
-              >
-                <p className="text-3xl">{b.badge?.emoji ?? "🏅"}</p>
-                <p className="mt-1 text-[11px] font-semibold text-amber-100">
-                  {b.badge?.name}
-                </p>
-              </li>
-            ))}
-          </ul>
-          <Link
-            href="/badges"
-            className="mt-3 inline-block text-[11px] uppercase tracking-wider text-amber-200/80 hover:text-amber-200"
-          >
-            See all badges →
-          </Link>
-        </section>
-      ) : null}
-
+      {/* ---------- Tonight's dinner ---------- */}
       {features.meals && features.plan ? (
-        <Link href="/plan" className="mt-6 block">
-          {dinnerRow && (dinnerRow.dinner || !dinnerRow.eating_at_home) ? (
-            (() => {
-              const out = !dinnerRow.eating_at_home;
-              const st = dinnerRow.dinner
-                ? recipeStyle(dinnerRow.dinner.name, dinnerRow.dinner.cuisine)
-                : null;
-              return (
-                <div
-                  className="relative overflow-hidden rounded-3xl px-5 pb-4 pt-5 text-white shadow-lg"
-                  style={{
-                    background: out
-                      ? "linear-gradient(135deg,#334155,#475569)"
-                      : st?.gradient,
-                  }}
-                >
-                  <span
-                    aria-hidden
-                    className="absolute -right-1 -top-1 select-none text-7xl"
-                    style={{ filter: "drop-shadow(0 6px 10px rgba(0,0,0,.3))" }}
-                  >
-                    {out ? "🍔" : st?.emoji}
-                  </span>
-                  <p className="text-[10px] uppercase tracking-[0.2em] opacity-90">
-                    🍽️ Tonight&apos;s dinner
-                  </p>
-                  <p className="mt-1 max-w-[75%] font-display text-3xl font-bold leading-tight drop-shadow">
-                    {out ? "Eating out" : dinnerRow.dinner!.name}
-                  </p>
-                  <p className="mt-1 text-xs opacity-90">
-                    {out
-                      ? "No cooking tonight."
-                      : `${dinnerRow.dinner!.cuisine ?? ""}${dinnerRow.dinner!.prep_time_min ? ` · about ${dinnerRow.dinner!.prep_time_min} min` : ""}`}
-                    {(dinnerRow.plan_meta?.surprise as string | undefined) === "pending"
-                      ? " · NEW — a grown-up can say yes or no"
-                      : ""}
-                    {" · "}the house hears at {fmtClock(planPrefs.push_time)}
-                  </p>
-                </div>
-              );
-            })()
-          ) : (
-            <div className="rounded-2xl border border-amber-300/30 bg-amber-300/10 px-4 py-3 text-sm text-amber-100">
-              🍽️ Nothing planned for tonight yet.{" "}
-              <span className="underline">
-                {planPrefs.setup_completed_at ? "Plan the week →" : "Set up the weekly plan →"}
+        dinnerRow && (dinner || out) ? (
+          <article className="v2-card mt-6 overflow-hidden">
+            <div
+              className="relative flex h-36 items-center justify-center"
+              style={{ background: out ? "#2b251f" : st?.gradient }}
+            >
+              <span aria-hidden className="select-none text-[76px] leading-none drop-shadow-[0_8px_14px_rgba(0,0,0,0.35)]">
+                {out ? "🍔" : st?.emoji}
+              </span>
+              <span className="absolute left-3.5 top-3.5 rounded-full bg-saffron px-3 py-1.5 text-xs font-bold text-on-saffron">
+                {out ? "No cooking tonight" : `Dinner call · ${dinnerCall}`}
               </span>
             </div>
-          )}
-        </Link>
+            <div className="space-y-4 px-5 pt-4 pb-5">
+              <div>
+                <h2 className="font-display text-[28px] font-semibold leading-[1.08] text-ink">
+                  {out ? "Eating out" : dinner!.name}
+                </h2>
+                <p className="mt-1.5 text-sm text-muted">
+                  {out
+                    ? "Enjoy the night off."
+                    : [dinner!.cuisine, dinner!.prep_time_min ? `${dinner!.prep_time_min} min` : null]
+                        .filter(Boolean)
+                        .join(" · ")}
+                  {(dinnerRow.plan_meta?.surprise as string | undefined) === "pending"
+                    ? " · New pick, a grown-up can say yes or no"
+                    : ""}
+                </p>
+              </div>
+              {!out ? (
+                <div className="flex gap-2.5">
+                  <Link
+                    href={`/recipes/${dinner!.id}`}
+                    className="flex min-h-12 flex-1 items-center justify-center rounded-xl bg-saffron text-[15px] font-bold text-on-saffron transition hover:brightness-105"
+                  >
+                    Open recipe
+                  </Link>
+                  <Link
+                    href="/plan"
+                    className="flex min-h-12 items-center justify-center rounded-xl border border-line px-5 text-[15px] font-semibold text-ink transition hover:bg-surface-2"
+                  >
+                    Swap
+                  </Link>
+                </div>
+              ) : null}
+            </div>
+          </article>
+        ) : (
+          <Link href="/plan" className="v2-card mt-6 block p-5">
+            <p className="font-display text-2xl font-semibold text-ink">Nothing planned tonight</p>
+            <p className="mt-1 text-sm text-muted">
+              {planPrefs.setup_completed_at
+                ? "Pick something from the week's plan."
+                : "Set up the weekly plan and Matilda will fill the week."}
+            </p>
+            <span className="mt-4 inline-flex min-h-11 items-center rounded-xl bg-saffron px-4 text-sm font-bold text-on-saffron">
+              {planPrefs.setup_completed_at ? "Plan the week" : "Set up the plan"}
+            </span>
+          </Link>
+        )
       ) : null}
 
+      {/* ---------- Shift alerts: who's working tonight ---------- */}
       {todaysShifts.map((s) => {
         const isMine = s.member_id === me.id;
         const sleepEnd = s.is_last_in_block ? "2:30 PM" : "5:30 PM";
         const inner = (
-          <div
-            className={`overflow-hidden rounded-2xl border px-4 py-3 ${
-              isMine
-                ? "border-purple-500/40 bg-purple-500/10"
-                : "border-white/10 bg-white/[0.04]"
-            }`}
-          >
-            <p className="flex items-center gap-2 text-[10px] uppercase tracking-[0.18em] text-purple-200/80">
-              <span>🏥 Tonight</span>
-              {isMine ? (
-                <span
-                  className="ml-auto text-purple-200/70"
-                  aria-label="Edit roster"
-                >
-                  Edit roster ›
-                </span>
-              ) : null}
-            </p>
-            <p className="mt-0.5 font-display text-xl font-bold text-slate-50">
-              {isMine ? "You're" : `${s.member_name} is`} on {s.shift_type} ·{" "}
-              9 PM → 7:30 AM
-            </p>
-            <p className="mt-0.5 text-xs text-slate-300">
-              {isMine
-                ? `Early dinner around 6 PM. Sleep tomorrow 9 AM – ${sleepEnd}.`
-                : "Early dinner around 6 PM (before shift)."}
-              {s.is_last_in_block ? " Last night of block." : ""}
-            </p>
+          <div className="flex items-start gap-3.5 rounded-[18px] border border-rose-400/30 bg-rose-900/40 px-4 py-4">
+            <span aria-hidden className="mt-0.5 flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-rose-400 text-lg">
+              🌙
+            </span>
+            <div className="min-w-0 flex-1">
+              <p className="text-[15px] font-bold text-ink">
+                {isMine ? "You're" : `${s.member_name} is`} on {s.shift_type} tonight
+              </p>
+              <p className="mt-0.5 text-sm text-rose-200">
+                Early dinner around 6 PM, before the shift.
+                {isMine ? ` Sleep tomorrow 9 AM – ${sleepEnd}.` : ""}
+                {s.is_last_in_block ? " Last night of the block." : ""}
+              </p>
+            </div>
+            {isMine ? <span aria-hidden className="text-muted">›</span> : null}
           </div>
         );
         return isMine ? (
-          <Link key={s.shift_id} href="/shifts" className="mt-6 block">
+          <Link key={s.shift_id} href="/shifts" aria-label="Your roster" className="mt-4 block">
             {inner}
           </Link>
         ) : (
-          <div key={s.shift_id} className="mt-6">
+          <div key={s.shift_id} className="mt-4">
             {inner}
           </div>
         );
       })}
 
-      {!todaysShifts.some((s) => s.member_id === me.id) && nextShift ? (
-        <Link
-          href="/shifts"
-          className="mt-6 flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-xs text-slate-400 hover:bg-white/[0.05]"
-        >
-          <span>🏥 Next shift:</span>
-          <span className="text-slate-200">
-            {new Date(nextShift.starts_at).toLocaleDateString("en-AU", {
-              weekday: "short",
-              day: "numeric",
-              month: "short",
-              timeZone: "Australia/Melbourne",
-            })}
-          </span>
-          <span className="ml-auto text-slate-500">Edit roster ›</span>
-        </Link>
-      ) : null}
-
-      {hasAnyShifts &&
-      !todaysShifts.some((s) => s.member_id === me.id) &&
-      !nextShift ? (
-        <Link
-          href="/shifts"
-          className="mt-6 inline-flex items-center gap-2 rounded-xl border border-white/10 bg-white/[0.03] px-4 py-2 text-xs text-slate-400 hover:bg-white/[0.05]"
-        >
-          🏥 My roster ›
-        </Link>
-      ) : null}
-
-      {done ? (
-        <p className="mt-6 rounded-xl border border-emerald-700/40 bg-emerald-900/30 px-4 py-3 text-sm text-emerald-200">
-          Logged. Receipt is in.
-        </p>
-      ) : null}
-      {claim_sent ? (
-        <p className="mt-6 rounded-xl border border-amber-700/40 bg-amber-900/30 px-4 py-3 text-sm text-amber-200">
-          Ask sent. Waiting for a parent to approve.
-        </p>
-      ) : null}
-      {claim_resubmitted ? (
-        <p className="mt-6 rounded-xl border border-slate-700/40 bg-slate-800/50 px-4 py-3 text-sm text-slate-300">
-          You already asked for that one — still waiting on approval.
-        </p>
-      ) : null}
-      {claim_approved ? (
-        <p className="mt-6 rounded-xl border border-emerald-700/40 bg-emerald-900/30 px-4 py-3 text-sm text-emerald-200">
-          Approved. Chore moved to them.
-        </p>
-      ) : null}
-      {claim_declined ? (
-        <p className="mt-6 rounded-xl border border-slate-700/40 bg-slate-800/50 px-4 py-3 text-sm text-slate-300">
-          Claim declined.
-        </p>
-      ) : null}
-      {error ? (
-        <p
-          role="alert"
-          className="mt-6 rounded-xl border border-rose-700/40 bg-rose-900/30 px-4 py-3 text-sm text-rose-300"
-        >
-          {error}
-        </p>
-      ) : null}
-
-      {me.role === "parent" && pendingClaimsForApproval.length > 0 ? (
-        <section className="mt-8 rounded-3xl border border-amber-400/30 bg-gradient-to-br from-amber-300/15 via-amber-300/5 to-transparent p-5">
-          <p className="text-[10px] uppercase tracking-[0.18em] text-amber-200/80">
-            Asks waiting on you
-          </p>
-          <p className="mt-1 font-display text-xl font-bold text-slate-50">
-            {pendingClaimsForApproval.length}{" "}
-            {pendingClaimsForApproval.length === 1 ? "kid wants" : "kids want"} a chore
-          </p>
-          <ul className="mt-4 space-y-3">
-            {pendingClaimsForApproval.map((c) => {
-              const choreName =
-                choreNameByAssignmentId.get(c.assignment_id) ?? "(unknown chore)";
-              const originalAssignee =
-                memberNameByAssignmentId.get(c.assignment_id) ?? "someone";
+      {/* ---------- Rest of the week ---------- */}
+      {features.meals && features.plan && restOfWeek.length > 0 ? (
+        <section className="mt-7">
+          <div className="flex items-baseline justify-between">
+            <h2 className="font-display text-xl font-semibold text-ink">Rest of the week</h2>
+            <Link href="/plan" className="text-sm font-semibold text-saffron">
+              See plan
+            </Link>
+          </div>
+          <ul className="mt-3 grid grid-cols-4 gap-2.5">
+            {restOfWeek.slice(0, 4).map((d) => {
+              const s2 = d.dinner ? recipeStyle(d.dinner.name, d.dinner.cuisine) : null;
+              const day = new Date(d.day_date + "T12:00:00").toLocaleDateString("en-AU", { weekday: "short" });
               return (
-                <li
-                  key={c.id}
-                  className="rounded-2xl border border-white/10 bg-slate-900/60 p-3"
-                >
-                  <p className="text-sm font-semibold text-slate-100">
-                    {c.requester?.name ?? "?"} wants{" "}
-                    <span className="text-amber-200">{choreName}</span> for{" "}
-                    <span className="text-emerald-300">
-                      ${Number(c.requested_amount).toFixed(2)}
-                    </span>
-                  </p>
-                  <p className="mt-0.5 text-[11px] text-slate-400">
-                    Currently on {originalAssignee}
-                    {c.notes ? ` · "${c.notes}"` : ""}
-                  </p>
-                  <div className="mt-3 grid grid-cols-2 gap-2">
-                    <form action={approveChoreClaim}>
-                      <input type="hidden" name="claim_id" value={c.id} />
-                      <button
-                        type="submit"
-                        className="w-full rounded-xl bg-emerald-300 px-3 py-2 text-xs font-bold uppercase tracking-[0.12em] text-slate-950 transition hover:bg-emerald-200"
-                      >
-                        ✓ Approve
-                      </button>
-                    </form>
-                    <form action={declineChoreClaim}>
-                      <input type="hidden" name="claim_id" value={c.id} />
-                      <button
-                        type="submit"
-                        className="w-full rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-bold uppercase tracking-[0.12em] text-rose-300 transition hover:bg-rose-500/20"
-                      >
-                        ✕ Decline
-                      </button>
-                    </form>
-                  </div>
+                <li key={d.day_date} className="v2-card flex flex-col items-center gap-1.5 px-1.5 py-2.5 text-center">
+                  <span
+                    aria-hidden
+                    className="flex h-12 w-12 items-center justify-center rounded-xl text-2xl"
+                    style={{ background: s2?.gradient ?? "#2b251f" }}
+                  >
+                    {!d.eating_at_home ? "🍔" : s2?.emoji ?? "·"}
+                  </span>
+                  <span className="text-xs font-bold text-ink">{day}</span>
+                  <span className="line-clamp-2 text-[11px] leading-tight text-muted">
+                    {!d.eating_at_home ? "Eating out" : d.dinner?.name ?? "Not planned"}
+                  </span>
                 </li>
               );
             })}
@@ -684,263 +500,51 @@ export default async function Home({
         </section>
       ) : null}
 
-      <section className="mt-10 space-y-4">
-        <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-slate-500">
-          For you, tonight
-        </p>
-
-        {myPending.length === 0 && myDone.length === 0 ? (
-          features.chores ? (
-            <div className="rounded-3xl border border-white/10 bg-white/[0.03] p-6 text-sm text-slate-400">
-              <span className="mr-2">🛋️</span>Nothing on your plate. Sit on a couch.
-            </div>
-          ) : (
-            <div className="space-y-2">
-              {features.meals ? (
-                <Link
-                  href="/meals"
-                  className="block rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-slate-200 transition hover:bg-white/[0.06]"
-                >
-                  🍝 This week&apos;s meals →
-                </Link>
-              ) : null}
-              {features.grocery ? (
-                <Link
-                  href="/grocery"
-                  className="block rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-slate-200 transition hover:bg-white/[0.06]"
-                >
-                  🛒 Grocery list →
-                </Link>
-              ) : null}
-              {features.money ? (
-                <Link
-                  href="/money"
-                  className="block rounded-2xl border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-slate-200 transition hover:bg-white/[0.06]"
-                >
-                  💰 Kid money →
-                </Link>
-              ) : null}
-            </div>
-          )
-        ) : null}
-
-        {myPending.map((row) => {
-          const rowAccent = memberStyle(row.member_name).accent;
-          const isFamilyChore = row.member_name === "Family";
-          const kidCanAskForBounty =
-            features.money && isFamilyChore && me.role !== "parent";
-          const alreadyAsked = myPendingClaimAssignmentIds.has(
-            row.assignment_id,
-          );
-          return (
-          <article
-            key={row.assignment_id}
-            style={{ borderLeftWidth: "4px", borderLeftColor: rowAccent }}
-            className="overflow-hidden rounded-3xl border border-white/10 bg-white/[0.04] shadow-lg"
-          >
-            <div
-              className="px-6 pt-5 pb-4"
-              style={{
-                background: `linear-gradient(135deg, ${rowAccent}33, ${rowAccent}10)`,
-              }}
-            >
-              <p className="text-[10px] uppercase tracking-[0.20em] text-amber-300/90">
-                Tonight
-              </p>
-              <p className="mt-1 font-display text-3xl font-bold text-slate-50">
-                {row.chore_name}
-              </p>
-              <p className="mt-1 text-sm text-slate-300">
-                {row.member_name} · {formatLocalTime(row.due_at)}
-              </p>
-            </div>
-            <div className="px-6 py-5 space-y-3">
-              {row.chore_instructions_md ? (
-                <details className="mb-2 group">
-                  <summary className="cursor-pointer text-sm font-medium text-amber-300/90 group-open:text-amber-200">
-                    How to (tap to open)
-                  </summary>
-                  <pre className="mt-3 whitespace-pre-wrap text-sm text-slate-300">
-                    {row.chore_instructions_md}
-                  </pre>
-                </details>
-              ) : null}
-              <form action={markDone}>
-                <input type="hidden" name="assignment_id" value={row.assignment_id} />
-                <button
-                  type="submit"
-                  className="flex w-full items-center gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/5 px-4 py-3.5 text-left transition hover:border-emerald-400 hover:bg-emerald-500/15"
-                >
-                  <span
-                    aria-hidden
-                    className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 border-emerald-500"
-                  />
-                  <span className="text-sm font-semibold text-emerald-200">
-                    Mark complete
-                  </span>
-                </button>
-              </form>
-
-              {kidCanAskForBounty && alreadyAsked ? (
-                <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
-                  ⏳ Waiting for a parent to approve your ask for this one
-                </p>
-              ) : null}
-
-              {kidCanAskForBounty && !alreadyAsked ? (
-                <div className="rounded-2xl border border-emerald-500/20 bg-emerald-500/[0.04] p-3">
-                  <p className="text-[10px] uppercase tracking-[0.16em] text-emerald-300/80">
-                    Or ask for money to do it
-                  </p>
-                  <form
-                    action={requestChoreClaim}
-                    className="mt-2 flex items-center gap-2"
-                  >
-                    <input
-                      type="hidden"
-                      name="assignment_id"
-                      value={row.assignment_id}
-                    />
-                    <span className="text-base font-bold text-emerald-300">$</span>
-                    <input
-                      name="amount"
-                      type="number"
-                      inputMode="decimal"
-                      step="0.50"
-                      min="0"
-                      required
-                      placeholder="5"
-                      aria-label={`Amount to do ${row.chore_name}`}
-                      className="w-20 rounded-lg border border-white/10 bg-slate-900 px-2 py-1.5 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      className="ml-auto rounded-lg bg-emerald-300 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-950 transition hover:bg-emerald-200"
-                    >
-                      Ask for it
-                    </button>
-                  </form>
-                </div>
-              ) : null}
-            </div>
-          </article>
-          );
-        })}
-
-        {myDone.map((row) => (
-          <article
-            key={row.assignment_id}
-            className="flex items-center gap-3 rounded-3xl border border-white/5 bg-white/[0.02] px-5 py-4 opacity-70"
-          >
-            <span
-              aria-hidden
-              className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-md border-2 border-emerald-500 bg-emerald-500 text-slate-950"
-            >
-              ✓
-            </span>
-            <div className="flex-1">
-              <p className="text-base font-medium text-slate-200 line-through decoration-emerald-500/60">
-                {row.chore_name}
-              </p>
-              <p className="mt-0.5 text-xs uppercase tracking-wider text-emerald-400">
-                Done
-              </p>
-            </div>
-          </article>
-        ))}
-      </section>
-
-      {otherToday.length > 0 ? (
-        <section className="mt-10 space-y-3">
-          <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-slate-500">
-            On other people today
-          </p>
-          {otherToday.map((row) => {
-            const rowAccent = memberStyle(row.member_name).accent;
-            const canClaim =
-              features.money && me.role !== "parent" && row.status === "pending";
-            const alreadyAsked = myPendingClaimAssignmentIds.has(
-              row.assignment_id,
-            );
-            return (
-              <div
-                key={row.assignment_id}
-                style={{
-                  borderLeftWidth: "4px",
-                  borderLeftColor: rowAccent,
-                }}
-                className={`space-y-2 rounded-2xl border px-4 py-3 text-sm ${
-                  row.status === "done"
-                    ? "border-white/5 bg-white/[0.02] opacity-60"
-                    : "border-white/10 bg-white/[0.03]"
-                }`}
-              >
-                <div className="flex items-center gap-3">
-                  <Avatar name={row.member_name} size={36} />
-                  <div className="flex-1">
-                    <p
-                      className={`text-slate-100 ${
-                        row.status === "done" ? "line-through" : ""
-                      }`}
-                    >
-                      {row.chore_name}
-                    </p>
-                    <p className="text-xs text-slate-500">
-                      {row.member_name} ·{" "}
-                      {row.status === "done"
-                        ? "done ✓"
-                        : formatLocalTime(row.due_at)}
-                    </p>
-                  </div>
-                </div>
-
-                {canClaim && alreadyAsked ? (
-                  <p className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-[11px] text-amber-200">
-                    ⏳ Waiting for a parent to approve your ask
-                  </p>
-                ) : null}
-
-                {canClaim && !alreadyAsked ? (
-                  <form
-                    action={requestChoreClaim}
-                    className="flex items-center gap-2"
-                  >
-                    <input
-                      type="hidden"
-                      name="assignment_id"
-                      value={row.assignment_id}
-                    />
-                    <span className="text-base font-bold text-emerald-300">$</span>
-                    <input
-                      name="amount"
-                      type="number"
-                      inputMode="decimal"
-                      step="0.50"
-                      min="0"
-                      required
-                      placeholder="5"
-                      aria-label={`Amount to do ${row.chore_name}`}
-                      className="w-20 rounded-lg border border-white/10 bg-slate-900 px-2 py-1.5 text-sm text-slate-100 focus:border-emerald-400 focus:outline-none"
-                    />
-                    <button
-                      type="submit"
-                      className="ml-auto rounded-lg bg-emerald-300 px-3 py-1.5 text-[11px] font-bold uppercase tracking-[0.12em] text-slate-950 transition hover:bg-emerald-200"
-                    >
-                      I&apos;ll do it
-                    </button>
-                  </form>
-                ) : null}
-              </div>
-            );
-          })}
-        </section>
+      {/* ---------- Still to buy ---------- */}
+      {stillToBuy.length > 0 ? (
+        <Link
+          href="/grocery"
+          className="mt-6 flex items-center gap-3.5 rounded-[18px] bg-saffron px-4 py-4 text-on-saffron"
+        >
+          <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-on-saffron text-base font-extrabold text-saffron">
+            {stillToBuy.length}
+          </span>
+          <span className="min-w-0 flex-1">
+            <span className="block text-[15px] font-bold">Still to buy for tonight</span>
+            <span className="block truncate text-sm opacity-80">{stillToBuy.join(", ")}</span>
+          </span>
+          <span aria-hidden className="text-xl">›</span>
+        </Link>
       ) : null}
 
-      <p className="mt-12 text-center text-[10px] uppercase tracking-wider text-slate-600">
-        the system asks. you don&apos;t have to.
-      </p>
+      {/* ---------- Quiet links: chores + roster ---------- */}
+      {(features.chores && myJobsTonight > 0) ||
+      (features.shifts && !todaysShifts.some((s) => s.member_id === me.id) && nextShift) ? (
+        <div className="mt-6 space-y-2">
+          {features.chores && myJobsTonight > 0 ? (
+            <Link href="/chores/tonight" className="v2-card flex items-center gap-3 px-4 py-3.5">
+              <span className="flex-1 text-[15px] text-ink">
+                {myJobsTonight} {myJobsTonight === 1 ? "job" : "jobs"} on you tonight
+              </span>
+              <span aria-hidden className="text-muted">›</span>
+            </Link>
+          ) : null}
+          {features.shifts && !todaysShifts.some((s) => s.member_id === me.id) && nextShift ? (
+            <Link href="/shifts" className="v2-card flex items-center gap-3 px-4 py-3.5">
+              <span className="flex-1 text-[15px] text-ink">
+                Your next shift ·{" "}
+                {new Date(nextShift.starts_at).toLocaleDateString("en-AU", {
+                  weekday: "short",
+                  day: "numeric",
+                  month: "short",
+                  timeZone: "Australia/Melbourne",
+                })}
+              </span>
+              <span aria-hidden className="text-muted">›</span>
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
     </main>
   );
 }
-
-// (touched to sync the build sandbox — harmless, delete any time)

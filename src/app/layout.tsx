@@ -1,6 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import { cookies } from "next/headers";
-import { Inter, Caveat } from "next/font/google";
+import { Inter, Fraunces } from "next/font/google";
 import "./globals.css";
 import { BottomNav } from "@/components/nav/BottomNav";
 import { EnableNotifications } from "@/components/push/EnableNotifications";
@@ -14,10 +14,11 @@ const inter = Inter({
   display: "swap",
 });
 
-const caveat = Caveat({
+// v2 "Late Supper": a warm serif menu face for headings.
+const fraunces = Fraunces({
   subsets: ["latin"],
   variable: "--font-display",
-  weight: ["500", "700"],
+  weight: ["500", "600", "700"],
   display: "swap",
 });
 
@@ -37,7 +38,7 @@ export const metadata: Metadata = {
 };
 
 export const viewport: Viewport = {
-  themeColor: "#0b1220",
+  themeColor: "#14110e",
   width: "device-width",
   initialScale: 1,
 };
@@ -73,14 +74,14 @@ export default async function RootLayout({
   }
 
   return (
-    <html lang="en" className={`${inter.variable} ${caveat.variable}`}>
+    <html lang="en" className={`${inter.variable} ${fraunces.variable}`}>
       <body className="min-h-dvh font-body text-slate-100 antialiased hyetas-bg">
         {memberId && memberName ? (
           <EnableNotifications memberId={memberId} memberName={memberName} />
         ) : null}
         {memberId && memberName ? <InstallPrompt /> : null}
         <div className="pb-24">{children}</div>
-        <BottomNav features={features} />
+        {memberId ? <BottomNav features={features} /> : null}
       </body>
     </html>
   );

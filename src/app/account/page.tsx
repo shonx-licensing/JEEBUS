@@ -1,6 +1,7 @@
 // "You & family" — device + access management. PINs for the picker, recovery
 // emails for grown-ups, switch person. Kids see only their own PIN controls.
 
+import Link from "next/link";
 import { redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getCurrentMemberAndHousehold } from "@/lib/hyetas/whoami";
@@ -16,10 +17,9 @@ import {
 } from "./actions";
 
 const FEATURE_LABELS: { key: FeatureKey; label: string }[] = [
-  { key: "chores", label: "🧹 Chores & Tonight" },
+  { key: "chores", label: "🧹 Chores" },
   { key: "meals", label: "🍝 Meals & recipes" },
   { key: "grocery", label: "🛒 Grocery list" },
-  { key: "money", label: "💰 Kid money" },
   { key: "shifts", label: "🌙 Shift roster" },
 ];
 
@@ -72,10 +72,15 @@ export default async function AccountPage({
 
   // Kids manage only themselves; grown-ups manage everyone.
   const manageable = grownUp ? family : family.filter((m) => m.id === me.id);
+  const householdFeatures = resolveFeatures(household.features);
 
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-28">
-      <Header subtitle={`${household.emoji ?? "🏡"} ${household.name} — you & family`} />
+    <main className="mx-auto max-w-md px-5 pt-8 pb-28">
+      <Header
+        title="You & family"
+        subtitle={`${household.emoji ?? "🏡"} ${household.name}`}
+        rightSlot={<span />}
+      />
 
       {error ? (
         <p
@@ -112,6 +117,35 @@ export default async function AccountPage({
           </button>
         </form>
       </section>
+
+      {householdFeatures.chores || householdFeatures.shifts ? (
+        <section className="mt-6">
+          <p className="text-[13px] font-semibold text-muted">Around the house</p>
+          <div className="v2-card mt-2 divide-y divide-line">
+            {householdFeatures.chores ? (
+              <>
+                <Link href="/chores/tonight" className="flex items-center gap-3 px-4 py-3.5">
+                  <span aria-hidden className="text-lg">🧹</span>
+                  <span className="flex-1 text-[15px] text-ink">Tonight&apos;s jobs</span>
+                  <span aria-hidden className="text-muted">›</span>
+                </Link>
+                <Link href="/chores" className="flex items-center gap-3 px-4 py-3.5">
+                  <span aria-hidden className="text-lg">🔁</span>
+                  <span className="flex-1 text-[15px] text-ink">Chore rotation</span>
+                  <span aria-hidden className="text-muted">›</span>
+                </Link>
+              </>
+            ) : null}
+            {householdFeatures.shifts ? (
+              <Link href="/shifts" className="flex items-center gap-3 px-4 py-3.5">
+                <span aria-hidden className="text-lg">🌙</span>
+                <span className="flex-1 text-[15px] text-ink">Shift roster</span>
+                <span aria-hidden className="text-muted">›</span>
+              </Link>
+            ) : null}
+          </div>
+        </section>
+      ) : null}
 
       <section className="mt-6 space-y-4">
         <p className="text-[11px] font-medium uppercase tracking-[0.18em] text-slate-500">

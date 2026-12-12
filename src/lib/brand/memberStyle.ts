@@ -43,10 +43,10 @@ export function memberStyle(name: string): {
       };
     default:
       return {
-        bg: "linear-gradient(135deg, #fbbf24, #f59e0b)",
+        bg: "linear-gradient(135deg, #f0a93b, #f59e0b)",
         ring: "rgba(254, 240, 138, 0.45)",
         fg: "#1c1917",
-        accent: "#fbbf24",
+        accent: "#f0a93b",
       };
   }
 }

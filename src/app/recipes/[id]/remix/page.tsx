@@ -83,7 +83,7 @@ export default async function RemixPage({
   };
 
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-24">
+    <main className="mx-auto max-w-md px-5 pt-8 pb-24">
       <Header subtitle="Make it my way" />
       <Link href={`/recipes/${id}`} className="mt-4 inline-block text-[10px] uppercase tracking-[0.18em] text-slate-500 hover:text-amber-200">
         ← Back to {r.name as string}

@@ -17,9 +17,10 @@ export async function markDone(formData: FormData) {
   });
 
   if (error) {
-    redirect(`/?error=${encodeURIComponent(error.message)}`);
+    redirect(`/chores/tonight?error=${encodeURIComponent(error.message)}`);
   }
 
   revalidatePath("/");
-  redirect("/?done=1");
+  revalidatePath("/chores/tonight");
+  redirect("/chores/tonight?done=1");
 }

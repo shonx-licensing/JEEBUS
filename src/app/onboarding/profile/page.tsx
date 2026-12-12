@@ -55,13 +55,13 @@ export default async function ProfileQuizPage() {
   const features = resolveFeatures(household.features);
   const isKid = me.role === "kid" || me.role === "teen";
   const askFoods = features.meals;
-  const askMascot = isKid && features.money;
+  const askMascot = false; // v2: the money hub (where the mascot lived) is retired
 
   const questionCount =
     (askFoods ? 1 : 0) + (askMascot ? 1 : 0) + 1; /* open question */
 
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-12">
+    <main className="mx-auto max-w-md px-5 pt-8 pb-12">
       <div className="flex items-center gap-3">
         <Mascot size={56} />
         <div>

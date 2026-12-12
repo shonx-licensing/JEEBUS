@@ -19,7 +19,7 @@ export default async function NewGroceryItemPage({
     slot === "next" ? nextPlanningWeekMonday() : planningWeekMonday();
 
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-8">
+    <main className="mx-auto max-w-md px-5 pt-8 pb-8">
       <Header subtitle={`Add to ${slot === "next" ? "next" : "this"} week's list`} />
 
       <Link

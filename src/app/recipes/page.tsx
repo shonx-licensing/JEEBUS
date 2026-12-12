@@ -63,8 +63,8 @@ export default async function RecipesPage({
   const recipes = (rows as Recipe[] | null) ?? [];
 
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-8">
-      <Header subtitle={`${recipes.length} in the cookbook · all peanut-free`} />
+    <main className="mx-auto max-w-md px-5 pt-8 pb-8">
+      <Header title="Recipes" subtitle={`${recipes.length} in your book · all peanut-free`} />
 
       <Toast message={toastMessage} />
 

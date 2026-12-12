@@ -98,7 +98,7 @@ const SECTIONS: { q: string; a: React.ReactNode }[] = [
 
 export default function PrivacyPage() {
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-16">
+    <main className="mx-auto max-w-md px-5 pt-8 pb-16">
       <div className="flex items-center gap-3">
         <Mascot size={56} />
         <div>

@@ -149,15 +149,16 @@ function Say({
   sub?: React.ReactNode;
 }) {
   return (
-    <div className="mt-6 flex items-start gap-3">
-      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-amber-200 to-amber-500 text-xl">
+    <div className="mt-6 flex items-start gap-3.5 rounded-[18px] bg-chip p-4">
+      <span className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-ground text-xl">
         {emoji}
       </span>
       <div>
-        <p className="font-display text-2xl font-medium leading-tight text-slate-50">
+        <p className="text-[13px] font-bold text-chip-ink">Matilda</p>
+        <p className="mt-0.5 font-display text-xl font-semibold leading-tight text-ink">
           {children}
         </p>
-        {sub ? <p className="mt-1 text-sm text-slate-400">{sub}</p> : null}
+        {sub ? <p className="mt-1 text-sm text-chip-ink/80">{sub}</p> : null}
       </div>
     </div>
   );
@@ -268,8 +269,8 @@ export default async function PlanPage({
     grownUp;
   if (!hasCompletedSetup(prefs) && !grownUp) {
     return (
-      <main className="mx-auto max-w-md px-6 pt-10 pb-24">
-        <Header subtitle="Weekly food plan" />
+      <main className="mx-auto max-w-md px-5 pt-8 pb-24">
+        <Header title="Plan" subtitle="Weekly food plan" />
         <Say emoji="👋" sub="A grown-up needs to answer a few questions first. Then dinner shows up here every night.">
           Not set up yet.
         </Say>
@@ -419,8 +420,8 @@ async function SetupScreen({
   const existingNames = new Set(standing.map((s) => s.item.toLowerCase()));
 
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-24">
-      <Header subtitle={sub[step]} />
+    <main className="mx-auto max-w-md px-5 pt-8 pb-24">
+      <Header title="Plan the week" subtitle={sub[step]} />
       <Progress step={step} />
       {error ? (
         <p role="alert" className="mt-4 rounded-xl border border-rose-700/40 bg-rose-900/30 px-4 py-3 text-sm text-rose-300">
@@ -693,8 +694,8 @@ async function WeekStartScreen({
 
   if (!showOptions) {
     return (
-      <main className="mx-auto max-w-md px-6 pt-10 pb-24">
-        <Header subtitle={`This week · ${weekLabel}`} />
+      <main className="mx-auto max-w-md px-5 pt-8 pb-24">
+        <Header title="This week" subtitle={weekLabel} />
         <Say emoji="🔁" sub="Tap anything in the box to change it. Otherwise this takes a minute.">
           Same as last week?
         </Say>
@@ -823,8 +824,8 @@ async function WeekStartScreen({
     `${optionsBase}&source=${k === "source" ? v : source}&sort=${k === "sort" ? v : sort}`;
 
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-24">
-      <Header subtitle={`This week · ${weekLabel}`} />
+    <main className="mx-auto max-w-md px-5 pt-8 pb-24">
+      <Header title="This week" subtitle={weekLabel} />
       <Say emoji="👍" sub={firstRun ? "Tick anything that sounds good. Matilda builds the week around your picks." : "Tick what sounds good this week. Untouched cards just sit this one out."}>
         {firstRun ? "Which of these sound good?" : "Some options for this week."}
       </Say>
@@ -1004,8 +1005,8 @@ async function WeekScreen({
   }
 
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-24">
-      <Header subtitle={`This week · ${weekLabel}`} />
+    <main className="mx-auto max-w-md px-5 pt-8 pb-24">
+      <Header title="This week" subtitle={weekLabel} />
       <Say emoji="✅" sub="Tap a night to swap it, or say yes / no to a new one. The grocery list follows.">
         {justPlanned ? "Here's your week." : "This week's food."}
       </Say>
