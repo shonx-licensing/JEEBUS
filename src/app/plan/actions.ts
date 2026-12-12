@@ -9,6 +9,7 @@ import {
   MEAL_SLOTS,
   DIET_RULES,
   AVOID_OPTIONS,
+  parseAvoidWords,
   STYLE_OPTIONS,
   BUDGET_MODES,
   SHOP_STYLES,
@@ -153,6 +154,7 @@ export async function saveSetupStep(formData: FormData) {
         (AVOID_OPTIONS as readonly string[]).includes(a),
       );
       prefs.avoid_note = one("avoid_note").slice(0, 300) || null;
+      prefs.avoid_words = parseAvoidWords(one("avoid_words"));
       break;
     }
     case "budget": {
