@@ -8,6 +8,7 @@ import {
   nextPlanningWeekMonday,
 } from "@/lib/utils/rules";
 import { Header } from "@/components/brand/Header";
+import { WeekToggle } from "@/components/nav/WeekToggle";
 import { ShopModeBanner } from "@/components/grocery/ShopModeBanner";
 import { ShopRow, type ShopRowItem } from "@/components/grocery/ShopRow";
 import { StandingItemsPanel } from "@/components/grocery/StandingItemsPanel";
@@ -233,20 +234,13 @@ export default async function GroceryPage({
       ) : null}
 
       {/* Week toggle */}
-      <div className="mt-5 flex gap-2">
-        <WeekPill
-          label="This week"
-          dateLabel={fmt(thisMonday)}
-          href={`/grocery?week=current${shopMode ? `&shop=${shopMode}` : ""}`}
-          active={slot === "current"}
-        />
-        <WeekPill
-          label="Next week"
-          dateLabel={fmt(nextMonday)}
-          href={`/grocery?week=next${shopMode ? `&shop=${shopMode}` : ""}`}
-          active={slot === "next"}
-        />
-      </div>
+      <WeekToggle
+        thisMonday={thisMonday}
+        nextMonday={nextMonday}
+        thisHref={`/grocery?week=current${shopMode ? `&shop=${shopMode}` : ""}`}
+        nextHref={`/grocery?week=next${shopMode ? `&shop=${shopMode}` : ""}`}
+        active={slot}
+      />
 
       {totalCount > 0 ? (
         <div className="v2-card mt-4 p-4">
@@ -426,34 +420,6 @@ export default async function GroceryPage({
         </div>
       </details>
     </main>
-  );
-}
-
-function WeekPill({
-  label,
-  dateLabel,
-  href,
-  active,
-}: {
-  label: string;
-  dateLabel: string;
-  href: string;
-  active: boolean;
-}) {
-  return (
-    <Link
-      href={href}
-      className={`flex-1 rounded-2xl border px-3 py-2 text-center transition ${
-        active
-          ? "border-amber-400 bg-amber-500/20 text-amber-100"
-          : "border-white/10 bg-white/[0.03] text-slate-300 hover:border-white/20"
-      }`}
-    >
-      <span className="block text-[11px] uppercase tracking-[0.14em]">
-        {label}
-      </span>
-      <span className="block text-sm font-medium">{dateLabel}</span>
-    </Link>
   );
 }
 
