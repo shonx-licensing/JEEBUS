@@ -15,7 +15,8 @@ import { getCurrentMemberAndHousehold } from "@/lib/hyetas/whoami";
 import { resolveFeatures } from "@/lib/hyetas/features";
 import { Header } from "@/components/brand/Header";
 import { recipeStyle } from "@/lib/brand/recipeStyle";
-import { planningWeekMonday } from "@/lib/utils/rules";
+import { planningWeekMonday, nextPlanningWeekMonday } from "@/lib/utils/rules";
+import { WeekToggle } from "@/components/nav/WeekToggle";
 import {
   resolvePlanPrefs,
   hasCompletedSetup,
@@ -296,6 +297,20 @@ export default async function PlanPage({
     ? sp.week!
     : planningWeekMonday();
   const weekSunday = addDaysIso(weekMonday, 6);
+  const thisMonday = planningWeekMonday();
+  const nextMonday = nextPlanningWeekMonday();
+  const isNextWeek = weekMonday === nextMonday;
+  const weekTitle = isNextWeek ? "Next week" : "This week";
+  const weekToggle = (
+    <WeekToggle
+      className="mt-4"
+      thisMonday={thisMonday}
+      nextMonday={nextMonday}
+      thisHref={`/plan?week=${thisMonday}`}
+      nextHref={`/plan?week=${nextMonday}`}
+      active={weekMonday === thisMonday ? "current" : isNextWeek ? "next" : null}
+    />
+  );
 
   const { data: rows } = await supabase
     .from("meal_plan_days")
@@ -326,6 +341,8 @@ export default async function PlanPage({
       <WeekStartScreen
         prefs={prefs}
         weekMonday={weekMonday}
+        weekTitle={weekTitle}
+        weekToggle={weekToggle}
         eating={eating}
         chainName={chain.name}
         showOptions={sp.options === "1"}
@@ -343,6 +360,8 @@ export default async function PlanPage({
     <WeekScreen
       prefs={prefs}
       weekMonday={weekMonday}
+      weekTitle={weekTitle}
+      weekToggle={weekToggle}
       days={days}
       eatingCount={eating.length}
       chainName={chain.name}
@@ -674,6 +693,8 @@ async function SetupScreen({
 async function WeekStartScreen({
   prefs,
   weekMonday,
+  weekTitle,
+  weekToggle,
   eating,
   chainName,
   showOptions,
@@ -686,6 +707,8 @@ async function WeekStartScreen({
 }: {
   prefs: PlanPrefs;
   weekMonday: string;
+  weekTitle: string;
+  weekToggle: React.ReactNode;
   eating: MemberRow[];
   chainName: string;
   showOptions: boolean;
@@ -702,7 +725,8 @@ async function WeekStartScreen({
   if (!showOptions) {
     return (
       <main className="mx-auto max-w-md px-5 pt-8 pb-24">
-        <Header title="This week" subtitle={weekLabel} />
+        <Header title={weekTitle} subtitle={weekLabel} />
+        {weekToggle}
         <Say emoji="🔁" sub="Tap anything in the box to change it. Otherwise this takes a minute.">
           Same as last week?
         </Say>
@@ -832,7 +856,8 @@ async function WeekStartScreen({
 
   return (
     <main className="mx-auto max-w-md px-5 pt-8 pb-24">
-      <Header title="This week" subtitle={weekLabel} />
+      <Header title={weekTitle} subtitle={weekLabel} />
+      {weekToggle}
       <Say emoji="👍" sub={firstRun ? "Tick anything that sounds good. Matilda builds the week around your picks." : "Tick what sounds good this week. Untouched cards just sit this one out."}>
         {firstRun ? "Which of these sound good?" : "Some options for this week."}
       </Say>
@@ -942,6 +967,8 @@ function SummaryRow({ k, v, href }: { k: string; v: string; href: string }) {
 async function WeekScreen({
   prefs,
   weekMonday,
+  weekTitle,
+  weekToggle,
   days,
   eatingCount,
   chainName,
@@ -952,6 +979,8 @@ async function WeekScreen({
 }: {
   prefs: PlanPrefs;
   weekMonday: string;
+  weekTitle: string;
+  weekToggle: React.ReactNode;
   days: DayRow[];
   eatingCount: number;
   chainName: string;
@@ -1013,9 +1042,10 @@ async function WeekScreen({
 
   return (
     <main className="mx-auto max-w-md px-5 pt-8 pb-24">
-      <Header title="This week" subtitle={weekLabel} />
+      <Header title={weekTitle} subtitle={weekLabel} />
+      {weekToggle}
       <Say emoji="✅" sub="Tap a night to swap it, or say yes / no to a new one. The grocery list follows.">
-        {justPlanned ? "Here's your week." : "This week's food."}
+        {justPlanned ? "Here's your week." : `${weekTitle}'s food.`}
       </Say>
 
       <section className="mt-5 rounded-2xl border border-white/10 bg-white/[0.04] p-4">
