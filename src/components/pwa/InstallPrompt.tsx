@@ -90,7 +90,7 @@ export function InstallPrompt() {
 
   return (
     <div className="fixed inset-x-0 bottom-20 z-40 px-4 pb-[env(safe-area-inset-bottom)]">
-      <div className="mx-auto max-w-md rounded-3xl border border-amber-300/30 bg-[#0e1628]/95 p-4 shadow-[0_12px_40px_-8px_rgba(0,0,0,0.8)] backdrop-blur">
+      <div className="mx-auto max-w-md rounded-3xl border border-amber-300/30 bg-[#211c17]/95 p-4 shadow-[0_12px_40px_-8px_rgba(0,0,0,0.8)] backdrop-blur">
         <div className="flex items-start gap-3">
           <span className="text-2xl" aria-hidden>
             📱

@@ -51,7 +51,7 @@ export default async function ScheduleChorePage({
   const defaultTime = chore.due_time ? chore.due_time.slice(0, 5) : "18:00";
 
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-8">
+    <main className="mx-auto max-w-md px-5 pt-8 pb-8">
       <Header subtitle="Mark as due" />
 
       <Link

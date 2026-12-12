@@ -61,7 +61,7 @@ export default async function PlanSettingsPage({
   ];
 
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-24">
+    <main className="mx-auto max-w-md px-5 pt-8 pb-24">
       <Header subtitle="Weekly plan · settings" />
       {saved ? (
         <p className="mt-6 rounded-xl border border-emerald-700/40 bg-emerald-900/30 px-4 py-3 text-sm text-emerald-200">

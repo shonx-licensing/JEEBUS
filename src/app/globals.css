@@ -1,26 +1,125 @@
 @import "tailwindcss";
 
+/* ------------------------------------------------------------------
+   HYETAS v2 · "Late Supper"
+   Warm charcoal ground, saffron for action, terracotta for moments,
+   a serif menu face for headings. The v1 palette names (slate, amber,
+   rose, emerald, sky) are remapped here so every screen moves to the
+   new look at once; screens rebuilt for v2 use the same tokens.
+   ------------------------------------------------------------------ */
 @theme {
   --font-body: var(--font-body), ui-sans-serif, system-ui, sans-serif;
-  --font-display: var(--font-display), "Caveat", "Comic Sans MS", cursive;
+  --font-display: var(--font-display), Georgia, "Times New Roman", serif;
+
+  /* slate → warm charcoal / parchment */
+  --color-slate-50: #faf6ef;
+  --color-slate-100: #f4ede2;
+  --color-slate-200: #e6dccd;
+  --color-slate-300: #d2c5b2;
+  --color-slate-400: #b3a795;
+  --color-slate-500: #8f8372;
+  --color-slate-600: #6b6053;
+  --color-slate-700: #463d34;
+  --color-slate-800: #2e2822;
+  --color-slate-900: #211c17;
+  --color-slate-950: #14110e;
+
+  /* amber → saffron */
+  --color-amber-50: #fef6e7;
+  --color-amber-100: #fdebc8;
+  --color-amber-200: #f9d89a;
+  --color-amber-300: #f0a93b;
+  --color-amber-400: #e99a26;
+  --color-amber-500: #d4861a;
+  --color-amber-600: #b06d14;
+  --color-amber-700: #8a5512;
+  --color-amber-800: #66400f;
+  --color-amber-900: #472d0c;
+  --color-amber-950: #2a1a07;
+
+  /* rose → terracotta */
+  --color-rose-100: #f8e2dd;
+  --color-rose-200: #f0c3b9;
+  --color-rose-300: #e6a194;
+  --color-rose-400: #d9776b;
+  --color-rose-500: #c65e51;
+  --color-rose-600: #a84a3f;
+  --color-rose-700: #843a31;
+  --color-rose-800: #5f2b25;
+  --color-rose-900: #3f1d19;
+  --color-rose-950: #26110e;
+
+  /* emerald → herb */
+  --color-emerald-100: #e3eedf;
+  --color-emerald-200: #c6dcbf;
+  --color-emerald-300: #a7c99e;
+  --color-emerald-400: #8bb581;
+  --color-emerald-500: #6e9a64;
+  --color-emerald-600: #567c4e;
+  --color-emerald-700: #41603b;
+  --color-emerald-800: #2f4a3a;
+  --color-emerald-900: #1f3127;
+  --color-emerald-950: #13201a;
+
+  /* sky → dusk blue */
+  --color-sky-200: #c9d8e4;
+  --color-sky-300: #a8c1d6;
+  --color-sky-400: #87a8c4;
+  --color-sky-500: #6a8eae;
+  --color-sky-700: #3c5770;
+  --color-sky-900: #1e2e3c;
+
+  /* v2 named tokens */
+  --color-ink: #f4ede2;
+  --color-muted: #b3a795;
+  --color-ground: #14110e;
+  --color-surface: #211c17;
+  --color-surface-2: #2b251f;
+  --color-line: #3a322a;
+  --color-saffron: #f0a93b;
+  --color-on-saffron: #1a140d;
+  --color-terracotta: #d9776b;
+  --color-chip: #3a2f22;
+  --color-chip-ink: #f5cf8e;
 }
 
-/* Warm, slightly playful dark background — base slate, hint of amber + rose
-   glows in the corners so the screen never looks dead. */
+/* Calm warm ground with a whisper of candlelight in one corner. */
 .hyetas-bg {
-  background-color: #0b1220;
-  background-image:
-    radial-gradient(circle at 12% 0%, rgba(251, 191, 36, 0.10), transparent 38%),
-    radial-gradient(circle at 95% 18%, rgba(251, 113, 133, 0.10), transparent 35%),
-    radial-gradient(circle at 50% 110%, rgba(56, 189, 248, 0.08), transparent 45%);
+  background-color: #14110e;
+  background-image: radial-gradient(
+    circle at 85% -10%,
+    rgba(240, 169, 59, 0.07),
+    transparent 45%
+  );
   background-attachment: fixed;
 }
 
-/* Tailwind v4 in this project doesn't have arbitrary `font-display` shortcut
-   wired automatically — alias it explicitly for readability in JSX. */
 .font-display {
   font-family: var(--font-display);
+  font-optical-sizing: auto;
+  letter-spacing: -0.01em;
 }
 .font-body {
   font-family: var(--font-body);
+}
+
+/* v2 surfaces */
+.v2-card {
+  background: var(--color-surface);
+  border: 1px solid var(--color-line);
+  border-radius: 18px;
+  box-shadow: 0 18px 40px -24px rgba(0, 0, 0, 0.8);
+}
+.v2-chip {
+  background: var(--color-chip);
+  color: var(--color-chip-ink);
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 600;
+  padding: 6px 11px;
+  white-space: nowrap;
+}
+
+::selection {
+  background: rgba(240, 169, 59, 0.35);
 }

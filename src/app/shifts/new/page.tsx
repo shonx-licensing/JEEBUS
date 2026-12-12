@@ -12,7 +12,7 @@ export default async function NewShiftPage({
   const { error } = await searchParams;
 
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-8">
+    <main className="mx-auto max-w-md px-5 pt-8 pb-8">
       <Header subtitle="Add a Night.1 shift to your roster" />
 
       <Link

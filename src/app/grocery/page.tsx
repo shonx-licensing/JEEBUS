@@ -184,9 +184,10 @@ export default async function GroceryPage({
   const refreshPending = requestedMs > 0 && requestedMs > lastCheckedMs;
 
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-8">
+    <main className="mx-auto max-w-md px-5 pt-8 pb-8">
       <Header
-        subtitle={`Week of ${fmt(monday)} · ${checkedCount} of ${totalCount} ticked`}
+        title="Shopping list"
+        subtitle={`Week of ${fmt(monday)} · ${checkedCount} of ${totalCount} in the trolley`}
       />
 
       {justRebuilt ? (

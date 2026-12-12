@@ -116,8 +116,8 @@ export default async function MealsPage() {
   }
 
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-8">
-      <Header subtitle={`Meals — next 4 weeks · from ${fmt(rangeStart)}`} />
+    <main className="mx-auto max-w-md px-5 pt-8 pb-8">
+      <Header title="Meals" subtitle={`Next 4 weeks · from ${fmt(rangeStart)}`} />
 
       {error ? (
         <p className="mt-6 rounded-xl border border-rose-700/40 bg-rose-900/30 px-4 py-3 text-sm text-rose-300">
@@ -244,7 +244,7 @@ function DayHero({ day }: { day: DayRow }) {
   const featured = day.dinner ?? day.lunch ?? day.breakfast;
   const style = featured
     ? recipeStyle(featured.name, featured.cuisine)
-    : { gradient: "linear-gradient(135deg,#475569,#fbbf24)", emoji: "🍽" };
+    : { gradient: "linear-gradient(135deg,#475569,#f0a93b)", emoji: "🍽" };
   return (
     <div className="relative h-24 overflow-hidden" style={{ background: style.gradient }}>
       <span

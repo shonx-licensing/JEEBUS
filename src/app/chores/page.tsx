@@ -138,7 +138,7 @@ export default async function ChoresPage({
     : [];
 
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-8">
+    <main className="mx-auto max-w-md px-5 pt-8 pb-8">
       <Header
         subtitle={`${chores.length} chores in rotation${
           memberName ? ` · ${myChores.length} on you` : ""

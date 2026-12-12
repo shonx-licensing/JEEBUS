@@ -75,7 +75,7 @@ export default async function JoinFamilyPage({
     code && code.length === 6 ? await loadInvitePreview(code) : null;
 
   return (
-    <main className="mx-auto max-w-md px-6 pt-10 pb-12">
+    <main className="mx-auto max-w-md px-5 pt-8 pb-12">
       <div className="flex items-center gap-3">
         <Mascot size={56} />
         <div>
